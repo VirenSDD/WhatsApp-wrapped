@@ -180,9 +180,7 @@ class ChatParser:
         timestamp = parse_timestamp(*match.groups()[:2])
         if last_timestamp and timestamp < last_timestamp:
             return False
-        if export_format and matched_format != export_format and matched_format == "ios":
-            return False
-        return True
+        return not (export_format and matched_format != export_format and matched_format == "ios")
 
     def _finalize_message(
         self,

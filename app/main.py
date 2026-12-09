@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -16,6 +17,8 @@ from nicegui import events, ui
 from app.application.services import ConversationSummarizer, SummaryStats
 from app.infrastructure.parser import ChatParser
 from app.wrapped_image import WrappedPayload, generate_wrapped_image
+
+logger = logging.getLogger(__name__)
 
 fastapi_app = FastAPI()
 app = fastapi_app
@@ -63,7 +66,7 @@ class WordRow(TypedDict):
 def _top_person(counter: dict[str, int]) -> tuple[str, int]:
     if not counter:
         return ("N/A", 0)
-    return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+    return min(counter.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
 def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
@@ -264,6 +267,7 @@ def main_page() -> None:
         try:
             buffer = generate_wrapped_image(summary_state["share"])
         except Exception as exc:
+            logger.exception("Failed to generate summary card")
             ui.notify(str(exc), type="warning", close_button="OK")
             return
         ui.download(buffer.getvalue(), filename="chat-summary-vertical.png")
@@ -272,10 +276,10 @@ def main_page() -> None:
     download_btn.visible = False
 
     async def handle_upload(event: events.UploadEventArguments) -> None:
+        tmp_path: Path | None = None
         try:
-            tmp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".txt")
-            tmp_path = Path(tmp_file.name)
-            tmp_file.close()
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as tmp_file:
+                tmp_path = Path(tmp_file.name)
             await event.file.save(tmp_path)
 
             conversation = ChatParser().parse(tmp_path, chat_name=event.file.name or "chat")
@@ -284,9 +288,10 @@ def main_page() -> None:
             render_summary(summary_container, summary, download_btn, summary_state)
             ui.notify("Summary generated", type="positive")
         except Exception as exc:  # pragma: no cover - UI feedback
+            logger.exception("Failed to process uploaded chat")
             ui.notify(f"Unable to process file: {exc}", type="negative")
         finally:
-            if "tmp_path" in locals() and tmp_path.exists():
+            if tmp_path is not None:
                 tmp_path.unlink(missing_ok=True)
 
     ui.upload(on_upload=handle_upload, label="Select chat file").props("accept=.txt max-files=1")

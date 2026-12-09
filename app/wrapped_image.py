@@ -37,7 +37,7 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.ImageFont:
     for path in candidates:
         try:
             return cast(ImageFont.ImageFont, ImageFont.truetype(path, size=size))
-        except Exception:  # noqa: BLE001
+        except OSError:
             continue
     return cast(ImageFont.ImageFont, ImageFont.load_default())
 
