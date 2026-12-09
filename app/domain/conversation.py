@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import Dict
 
 from pydantic.dataclasses import dataclass
 
@@ -13,7 +12,7 @@ from app.domain.participant import Participant
 @dataclass
 class Conversation:
     chat_name: str
-    participants: Dict[str, Participant]
+    participants: dict[str, Participant]
     year_counts: Counter
     text_messages: list[str]
     export_format: ExportFormat
@@ -22,7 +21,7 @@ class Conversation:
     def create(
         *,
         chat_name: str,
-        participants: Dict[str, Participant],
+        participants: dict[str, Participant],
         year_counts: Counter,
         text_messages: list[str],
         export_format: str | ExportFormat | None = None,

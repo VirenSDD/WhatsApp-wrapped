@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import sys
 import tempfile
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, TypedDict
+from typing import TypedDict
 
 if __package__ in (None, ""):
     sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -45,12 +46,12 @@ class ParticipantRow(TypedDict):
 
 class SummaryContext(TypedDict):
     filename: str
-    totals: List[Tuple[str, int]]
-    year_rows: List[YearRow]
-    people_rows: List[ParticipantRow]
+    totals: list[tuple[str, int]]
+    year_rows: list[YearRow]
+    people_rows: list[ParticipantRow]
     show_video_notes: bool
-    top_words: List["WordRow"]
-    highlights: List[HighlightEntry]
+    top_words: list[WordRow]
+    highlights: list[HighlightEntry]
     share_payload: WrappedPayload
 
 
@@ -59,7 +60,7 @@ class WordRow(TypedDict):
     count: int
 
 
-def _top_person(counter: Dict[str, int]) -> Tuple[str, int]:
+def _top_person(counter: dict[str, int]) -> tuple[str, int]:
     if not counter:
         return ("N/A", 0)
     return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0]
@@ -82,12 +83,12 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         ]
     )
 
-    year_rows: List[YearRow] = [
+    year_rows: list[YearRow] = [
         {"year": year, "messages": count}
         for year, count in sorted(stats["messages_by_year"].items())
     ]
 
-    people_rows: List[ParticipantRow] = []
+    people_rows: list[ParticipantRow] = []
     for person, message_count in stats["messages_by_person"].items():
         people_rows.append(
             {
@@ -104,11 +105,11 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         )
     people_rows.sort(key=lambda row: (-row["messages"], row["name"]))
 
-    top_words: List[WordRow] = [
+    top_words: list[WordRow] = [
         {"word": word, "count": count} for word, count in stats["top_words"]
     ]
 
-    category_configs: Sequence[Tuple[str, Dict[str, int], str, str]] = [
+    category_configs: Sequence[tuple[str, dict[str, int], str, str]] = [
         ("Yapper", stats["voice_by_person"], "🎙️", "voice notes"),
         ("Writer", stats["longest_text_by_person"], "✍️", "characters"),
         ("Sticky", stats["sticker_by_person"], "🧸", "stickers"),
@@ -116,7 +117,7 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         ("Texter", stats["char_by_person"], "💬", "characters"),
     ]
 
-    share_stats: List[HighlightEntry] = []
+    share_stats: list[HighlightEntry] = []
     for label, counter, emoji, unit in category_configs:
         person, value = _top_person(counter)
         if person == "N/A" or value == 0:
@@ -170,7 +171,7 @@ def render_summary(
     container: ui.column,
     summary: SummaryContext,
     download_btn: ui.button,
-    summary_state: dict[str, Optional[WrappedPayload]],
+    summary_state: dict[str, WrappedPayload | None],
 ) -> None:
     container.clear()
     summary_state["share"] = summary["share_payload"]
@@ -254,7 +255,7 @@ def main_page() -> None:
     ).classes("text-gray-600 mb-4")
 
     summary_container = ui.column().classes("gap-4 w-full")
-    summary_state: dict[str, Optional[WrappedPayload]] = {"share": None}
+    summary_state: dict[str, WrappedPayload | None] = {"share": None}
 
     async def download_card() -> None:
         if not summary_state["share"]:

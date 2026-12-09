@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from io import BytesIO
 from textwrap import wrap
-from typing import Iterable, Tuple, TypedDict, cast
+from typing import TypedDict, cast
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -41,7 +42,7 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.ImageFont:
     return cast(ImageFont.ImageFont, ImageFont.load_default())
 
 
-def _create_gradient(size: Tuple[int, int]) -> Image.Image:
+def _create_gradient(size: tuple[int, int]) -> Image.Image:
     width, height = size
     gradient = Image.new("RGBA", size, (0, 0, 0, 255))
     draw = ImageDraw.Draw(gradient)
@@ -75,14 +76,14 @@ def _draw_centered_text(
 
 def _draw_rounded_rectangle(
     draw: ImageDraw.ImageDraw,
-    box: Tuple[int, int, int, int],
+    box: tuple[int, int, int, int],
     radius: int,
-    fill: Tuple[int, int, int, int],
+    fill: tuple[int, int, int, int],
 ) -> None:
     draw.rounded_rectangle(box, radius=radius, fill=fill)
 
 
-def _scale_dimensions(target: Tuple[int, int], upscale: float) -> Tuple[int, int]:
+def _scale_dimensions(target: tuple[int, int], upscale: float) -> tuple[int, int]:
     return int(target[0] * upscale), int(target[1] * upscale)
 
 

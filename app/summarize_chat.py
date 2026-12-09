@@ -4,12 +4,12 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Hashable, Mapping
 from pathlib import Path
-from typing import Hashable, Mapping, TypeVar
+from typing import TypeVar
 
 from app.application.services import ConversationSummarizer, SummaryStats
 from app.infrastructure.parser import ChatParser
-
 
 K = TypeVar("K", bound=Hashable)
 
