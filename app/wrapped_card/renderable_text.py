@@ -22,7 +22,6 @@ class RenderableText:
             "messaging_app": cls.clean(data["messaging_app"]),
             "chat_name": cls.clean(data["chat_name"]),
             "year": data["year"],
-            "user_initials": cls.clean(data["user_initials"]),
             "stats": [
                 {
                     "label": cls.clean(stat["label"]),

@@ -22,7 +22,6 @@ def _payload(
         "messaging_app": "WhatsApp",
         "chat_name": chat_name,
         "year": 2024,
-        "user_initials": "AR",
         "stats": [
             {"label": label, "holder": holder, "detail": detail}
             for label in ("Yapper", "Writer", "Sticky", "Photographer", "Texter")
@@ -139,7 +138,9 @@ def test_draws_award_icons_beside_the_highlights() -> None:
     icon_column = image.crop((860, 560, 1000, 1700))
 
     brand_like = [
-        pixel for pixel in icon_column.get_flattened_data() if pixel[0] > 180 and pixel[1] < 140
+        pixel
+        for pixel in icon_column.get_flattened_data()
+        if isinstance(pixel, tuple) and pixel[0] > 180 and pixel[1] < 140
     ]
 
     assert len(brand_like) > 2000

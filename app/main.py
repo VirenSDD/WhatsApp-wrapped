@@ -135,15 +135,6 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         share_value = f"{holder} · {detail}" if detail else holder
         share_stats.append({"label": label, "emoji": emoji, "value": share_value})
 
-    def initials(name: str) -> str:
-        parts = [word for word in name.split() if word[0].isalnum()]
-        if not parts:
-            return "NA"
-        if len(parts) == 1:
-            return parts[0][:2].upper()
-        return (parts[0][0] + parts[1][0]).upper()
-
-    top_texter = _top_person(stats["char_by_person"])[0]
     summary_year = (
         max(stats["messages_by_year"]) if stats["messages_by_year"] else datetime.now().year
     )
@@ -151,7 +142,6 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         "messaging_app": stats["messaging_app"],
         "chat_name": filename,
         "year": summary_year,
-        "user_initials": initials(top_texter),
         "stats": card_stats,
     }
 
