@@ -8,6 +8,7 @@ dependencies = [
     "nicegui==4.1.0",
     "pillow==13.0.0",
     "pydantic==2.14.4",
+    "uvicorn==0.56.0",
 ]
 
 [dependency-groups]
