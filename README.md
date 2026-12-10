@@ -1,12 +1,21 @@
-# WhatsApp Chat Summary
+# Chat Wrapped
 
-Generate high-level stats and shareable summary cards from exported WhatsApp chats.
+Generate high-level stats and shareable "wrapped" cards from exported WhatsApp and Telegram chats.
 
 ## Features
 
-- Upload Android/iOS text exports and see totals, per-year, and per-participant stats.
+- Upload a WhatsApp Android/iOS text export or a Telegram HTML export and see totals, per-year, and per-participant stats.
 - Download a pre-styled vertical “wrapped” card highlighting the most talkative participants.
 - FastAPI + NiceGUI front-end with responsive tables and cards.
+
+## Supported exports
+
+| App | How to export | What to upload |
+|---|---|---|
+| WhatsApp (Android/iOS) | Chat → Export chat → Without media | The `.txt` file |
+| Telegram (Desktop or macOS) | Chat → Export chat history → HTML | Every `messages*.html` file in the `ChatExport_…` folder |
+
+Media files are not needed: Telegram's HTML already records whether each message is a voice note, round video, video, photo or sticker.
 
 ## Getting Started
 
@@ -18,21 +27,27 @@ Generate high-level stats and shareable summary cards from exported WhatsApp cha
    ```
 4. Run the app from the project root:
    ```bash
-   python app/main.py
+   uv run python -m app.main
    ```
-5. Open the URL printed in the terminal (typically `http://127.0.0.1:8080`) and upload a `.txt` chat export.
+5. Open `http://127.0.0.1:8000` and upload a chat export.
 
 ## CLI Summary Tool
 
-You can also summarize chats via CLI:
+You can also summarize chats via CLI, passing a WhatsApp `.txt`, Telegram `messages*.html` files, or a Telegram `ChatExport_…` folder:
 
 ```bash
-python app/summarize_chat.py path/to/chat.txt
+uv run python -m app.summarize_chat path/to/chat.txt
+uv run python -m app.summarize_chat path/to/ChatExport_folder
 ```
 
 ## Project Structure
 
+- `app/domain/` – Conversation model, `ChatMessage`, and the `ConversationBuilder` that turns messages into per-participant stats.
+- `app/application/` – `ChatExportReader` port, `ChatImporter` (picks the reader for an export), and summary aggregations.
+- `app/infrastructure/whatsapp_text_reader.py` – WhatsApp text export reader.
+- `app/infrastructure/telegram_html_reader.py` – Telegram HTML export reader.
+- `app/composition.py` – Wires the available readers together.
 - `app/main.py` – NiceGUI UI entrypoint.
-- `app/infrastructure/parser.py` – WhatsApp chat parser.
-- `app/application/services.py` – Summary aggregations.
 - `app/wrapped_image.py` – Shareable card renderer.
+
+Supporting another messaging app means adding one `ChatExportReader` in `app/infrastructure/` and registering it in `app/composition.py`.
