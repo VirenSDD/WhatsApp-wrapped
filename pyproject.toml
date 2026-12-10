@@ -1,7 +1,7 @@
 [project]
-name = "pythonproject"
+name = "chat-wrapped"
 version = "0.1.0"
-description = "Add your description here"
+description = "Wrapped-style stats and share cards for WhatsApp and Telegram chats"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi==0.166.0",
