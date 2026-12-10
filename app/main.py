@@ -11,6 +11,7 @@ from typing import TypedDict
 if __package__ in (None, ""):
     sys.path.append(str(Path(__file__).resolve().parents[1]))
 
+import uvicorn
 from fastapi import FastAPI
 from nicegui import events, ui
 
@@ -304,6 +305,8 @@ def main_page() -> None:
         )
 
 
+ui.run_with(fastapi_app, title="Chat Summary")
+
+
 if __name__ == "__main__":
-    ui.run_with(fastapi_app)
-    ui.run(title="Chat Summary", reload=False)
+    uvicorn.run(app, host="0.0.0.0", port=8000)
