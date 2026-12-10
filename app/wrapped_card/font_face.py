@@ -25,6 +25,10 @@ class FontFace:
         )
 
     @classmethod
+    def body_medium(cls) -> FontFace:
+        return cls(FONTS_DIR / "Inter-Variable-Latin.woff2", 500, FONTS_DIR / "NotoSans-Bold.ttf")
+
+    @classmethod
     def label(cls) -> FontFace:
         return cls(
             FONTS_DIR / "JetBrainsMono-Variable-Latin.woff2",
