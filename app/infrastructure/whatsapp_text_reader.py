@@ -14,14 +14,22 @@ from app.domain.conversation_builder import ConversationBuilder
 from app.domain.domain_error import DomainError
 from app.domain.participant import MessageKind
 
-IOS_TIMESTAMP_RE = re.compile(
-    r"^\s*\[(\d{1,2}/\d{1,2}/\d{2,4}),\s+(\d{1,2}:\d{2}(?::\d{2})?)\]\s+(.*)"
-)
-ANDROID_TIMESTAMP_RE = re.compile(
-    r"^\s*(\d{1,2}/\d{1,2}/\d{2,4}),\s+(\d{1,2}:\d{2}(?::\d{2})?)\s+-\s+(.*)"
-)
+DATE_PATTERN = r"(\d{1,2}/\d{1,2}/\d{2,4})"
+TIME_PATTERN = r"(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp]\.?\s?[Mm]\.?)?)"
+IOS_TIMESTAMP_RE = re.compile(rf"^\s*\[{DATE_PATTERN},\s+{TIME_PATTERN}\]\s+(.*)")
+ANDROID_TIMESTAMP_RE = re.compile(rf"^\s*{DATE_PATTERN},\s+{TIME_PATTERN}\s+-\s+(.*)")
+TWELVE_HOUR_SUFFIX_RE = re.compile(r"\s*([AaPp])\.?\s?[Mm]\.?$")
 
 MEDIA_PLACEHOLDER = "<media omitted>"
+PLACEHOLDER_KINDS = (
+    ("<image omitted>", MessageKind.PHOTO),
+    ("<gif omitted>", MessageKind.PHOTO),
+    ("<video omitted>", MessageKind.VIDEO),
+    ("<voice message omitted>", MessageKind.VOICE),
+    ("<sticker omitted>", MessageKind.STICKER),
+    ("<document omitted>", MessageKind.OTHER_MEDIA),
+    ("<contact card omitted>", MessageKind.OTHER_MEDIA),
+)
 VIDEO_NOTE_PLACEHOLDER = "<video note omitted>"
 VOICE_ONCE_PLACEHOLDER = "<view once voice message omitted>"
 FILE_ATTACHMENT_RE = re.compile(
@@ -38,6 +46,9 @@ SYSTEM_TEXT_MARKERS = (
     "changed this group's subject",
     "joined using this group's invite link",
     "pinned a message",
+    "you deleted this message",
+    "this message was deleted",
+    "<album message>",
 )
 ATTACHMENT_KINDS_BY_EXTENSION = {
     "opus": MessageKind.VOICE,
@@ -53,20 +64,22 @@ ATTACHMENT_KINDS_BY_EXTENSION = {
 }
 
 
-def parse_timestamp(date_str: str, time_str: str) -> datetime:
-    joined = f"{date_str} {time_str}"
-    patterns = [
-        "%d/%m/%Y %H:%M:%S",
-        "%d/%m/%Y %H:%M",
-        "%d/%m/%y %H:%M:%S",
-        "%d/%m/%y %H:%M",
-    ]
-    for pattern in patterns:
-        try:
-            return datetime.strptime(joined, pattern)
-        except ValueError:
-            continue
-    raise ValueError(f"Unrecognized date format: {joined}")
+def parse_timestamp(date_str: str, time_str: str, day_first: bool = True) -> datetime:
+    first, second, year = (int(part) for part in date_str.split("/"))
+    day, month = (first, second) if day_first else (second, first)
+    if year < 100:
+        year += 2000
+    clock = time_str.strip()
+    suffix = TWELVE_HOUR_SUFFIX_RE.search(clock)
+    if suffix:
+        clock = clock[: suffix.start()]
+    hour, minute, *rest = (int(part) for part in clock.split(":"))
+    if suffix:
+        hour = hour % 12 + (12 if suffix.group(1).lower() == "p" else 0)
+    try:
+        return datetime(year, month, day, hour, minute, rest[0] if rest else 0)
+    except ValueError as error:
+        raise ValueError(f"Unrecognized date format: {date_str} {time_str}") from error
 
 
 @dataclass
@@ -94,31 +107,32 @@ class WhatsAppTextReader(ChatExportReader):
         last_timestamp: datetime | None = None
 
         with path.open("r", encoding="utf-8") as handle:
-            for raw_line in handle:
-                line = raw_line.rstrip("\n")
-                normalized = line.lstrip("\ufeff\u200e").strip("\ufeff")
-                match, matched_format = self._match_timestamp(normalized, export_format)
+            lines = [
+                raw_line.rstrip("\n").lstrip("\ufeff\u200e").strip("\ufeff") for raw_line in handle
+            ]
+        day_first = self._detect_day_first(lines)
 
-                if match:
-                    start_new = self._should_start_new(
-                        match, matched_format, export_format, last_timestamp
-                    )
-                    timestamp = parse_timestamp(*match.groups()[:2])
-                    rest = match.group(3)
-                    if start_new:
-                        if current:
-                            builder.add(self._to_message(current, export_format))
-                        if matched_format and not export_format:
-                            export_format = matched_format
-                        last_timestamp = timestamp
-                        current = self._start_message(
-                            rest, timestamp, matched_format or export_format
-                        )
-                        continue
-                if current:
-                    addition = normalized.strip()
-                    if addition:
-                        current.append_line(addition)
+        for normalized in lines:
+            match, matched_format = self._match_timestamp(normalized, export_format)
+
+            if match:
+                timestamp = parse_timestamp(match.group(1), match.group(2), day_first)
+                start_new = self._should_start_new(
+                    timestamp, matched_format, export_format, last_timestamp
+                )
+                rest = match.group(3)
+                if start_new:
+                    if current:
+                        builder.add(self._to_message(current, export_format))
+                    if matched_format and not export_format:
+                        export_format = matched_format
+                    last_timestamp = timestamp
+                    current = self._start_message(rest, timestamp, matched_format or export_format)
+                    continue
+            if current:
+                addition = normalized.strip()
+                if addition:
+                    current.append_line(addition)
 
         if current:
             builder.add(self._to_message(current, export_format))
@@ -165,16 +179,29 @@ class WhatsAppTextReader(ChatExportReader):
                 matched_format = "android"
         return match, matched_format
 
+    def _detect_day_first(self, lines: list[str]) -> bool:
+        twelve_hour = False
+        for line in lines:
+            match, _ = self._match_timestamp(line, None)
+            if match is None:
+                continue
+            first, second, _year = (int(part) for part in match.group(1).split("/"))
+            if first > 12:
+                return True
+            if second > 12:
+                return False
+            twelve_hour = twelve_hour or TWELVE_HOUR_SUFFIX_RE.search(match.group(2)) is not None
+        return not twelve_hour
+
     def _should_start_new(
         self,
-        match: Match[str],
+        timestamp: datetime,
         matched_format: str | None,
         export_format: str | None,
         last_timestamp: datetime | None,
     ) -> bool:
         if matched_format is None:
             return False
-        timestamp = parse_timestamp(*match.groups()[:2])
         if last_timestamp and timestamp < last_timestamp:
             return False
         return not (export_format and matched_format != export_format and matched_format == "ios")
@@ -189,6 +216,9 @@ class WhatsAppTextReader(ChatExportReader):
             return MessageKind.VIDEO if export_format == "ios" else MessageKind.VIDEO_NOTE
         if MEDIA_PLACEHOLDER in lowered:
             return MessageKind.PHOTO
+        for placeholder, kind in PLACEHOLDER_KINDS:
+            if placeholder in lowered:
+                return kind
         attachment = self._detect_attachment(text)
         if attachment is not None:
             return attachment
