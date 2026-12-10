@@ -4,11 +4,13 @@ from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageFont
 
+from app.wrapped_card.award_icons import AwardIcons
 from app.wrapped_card.brand_logo import BrandLogo
 from app.wrapped_card.brand_palette import BrandPalette, Color
 from app.wrapped_card.card_layout import CardLayout
 from app.wrapped_card.font_book import FontBook
 from app.wrapped_card.font_face import FontFace
+from app.wrapped_card.line_art_painter import LineArtPainter
 from app.wrapped_card.renderable_text import RenderableText
 from app.wrapped_card.text_fitter import TextFitter
 from app.wrapped_card.tracked_text import TrackedText
@@ -32,6 +34,8 @@ class WrappedCardRenderer:
         self._logo = logo or BrandLogo()
         self._fonts = FontBook(self._layout.scale)
         self._fitter = TextFitter(self._fonts)
+        self._icons = AwardIcons()
+        self._painter = LineArtPainter()
 
     @staticmethod
     def title(data: WrappedPayload) -> str:
@@ -49,6 +53,7 @@ class WrappedCardRenderer:
         title_bottom = self._draw_title_block(draw, data, header_bottom)
         footer_rule = self._draw_footer(canvas, draw)
         self._draw_highlights(
+            canvas,
             draw,
             data["stats"],
             top=title_bottom + self._px(layout.highlights_gap),
@@ -174,7 +179,12 @@ class WrappedCardRenderer:
         return rule_y
 
     def _draw_highlights(
-        self, draw: ImageDraw.ImageDraw, stats: list[WrappedStat], top: int, bottom: int
+        self,
+        canvas: Image.Image,
+        draw: ImageDraw.ImageDraw,
+        stats: list[WrappedStat],
+        top: int,
+        bottom: int,
     ) -> None:
         if not stats:
             return
@@ -183,22 +193,31 @@ class WrappedCardRenderer:
             row_top = top + index * row_height
             self._rule(draw, row_top)
             self._draw_highlight(
-                draw, index + 1, stat, (self._left, row_top, self._right, row_top + row_height)
+                canvas,
+                draw,
+                index + 1,
+                stat,
+                (self._left, row_top, self._right, row_top + row_height),
             )
 
     def _draw_highlight(
-        self, draw: ImageDraw.ImageDraw, number: int, stat: WrappedStat, box: Box
+        self,
+        canvas: Image.Image,
+        draw: ImageDraw.ImageDraw,
+        number: int,
+        stat: WrappedStat,
+        box: Box,
     ) -> None:
         layout = self._layout
         palette = self._palette
         text_left = box[0] + self._px(layout.number_column)
-        max_width = box[2] - text_left
+        text_right = self._draw_award_icon(canvas, stat["label"], box)
+        max_width = text_right - text_left
 
-        number_label = f"{number:02d}"
-        label = stat["label"].upper()
-        label_font = self._fonts.get(FontFace.label(), layout.highlight_label_size, label)
+        award_font = self._fonts.get(FontFace.display(), layout.award_size, stat["label"])
+        award = self._fitter.truncate(stat["label"], award_font, max_width)
         holder_font = self._fitter.fit_size(
-            FontFace.display(),
+            FontFace.body_medium(),
             stat["holder"],
             max_width,
             layout.holder_size,
@@ -208,29 +227,40 @@ class WrappedCardRenderer:
         detail_font = self._fonts.get(FontFace.body(), layout.detail_size, stat["detail"])
         detail = self._fitter.truncate(stat["detail"], detail_font, max_width)
 
-        block = (
-            self._line_height(label_font)
-            + self._px(layout.label_holder_gap)
-            + self._line_height(holder_font)
-        )
+        award_ascent = award_font.getmetrics()[0]
+        award_height = self._line_height(award_font)
+        block = award_height + self._px(layout.award_holder_gap) + self._line_height(holder_font)
         if detail:
             block += self._px(layout.holder_detail_gap) + self._line_height(detail_font)
         y = box[1] + self._px(layout.rule_thickness) + (box[3] - box[1] - block) // 2
 
-        self._tracked(layout.highlight_label_size, number_label).draw(
-            draw, (box[0], y), number_label, palette.brand
+        baseline = y + award_ascent
+        number_label = f"{number:02d}"
+        self._tracked(layout.number_size, number_label).draw_on_baseline(
+            draw, (box[0], baseline), number_label, palette.brand
         )
-        self._tracked(layout.highlight_label_size, label).draw(
-            draw, (text_left, y), label, palette.brand
-        )
-        y += self._line_height(label_font) + self._px(layout.label_holder_gap)
-        holder_color: Color = palette.text if detail else palette.muted_text
+        draw.text((text_left, baseline), award, font=award_font, fill=palette.text, anchor="ls")
+        y += award_height + self._px(layout.award_holder_gap)
+        holder_color: Color = palette.brand if detail else palette.muted_text
         draw.text((text_left, y), holder, font=holder_font, fill=holder_color, anchor="lt")
         if detail:
             y += self._line_height(holder_font) + self._px(layout.holder_detail_gap)
             draw.text(
                 (text_left, y), detail, font=detail_font, fill=palette.muted_text, anchor="lt"
             )
+
+    def _draw_award_icon(self, canvas: Image.Image, award: str, box: Box) -> int:
+        layout = self._layout
+        icon = self._icons.get(award)
+        if icon is None:
+            return box[2]
+        size = self._px(layout.icon_size)
+        left = box[2] - size
+        top = box[1] + self._px(layout.rule_thickness) + (box[3] - box[1] - size) // 2
+        self._painter.draw(
+            canvas, icon, (left, top), size, layout.icon_stroke * layout.scale, self._palette.brand
+        )
+        return left - self._px(layout.icon_gap)
 
 
 def generate_wrapped_image(data: WrappedPayload) -> BytesIO:

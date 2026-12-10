@@ -4,6 +4,7 @@ from collections import Counter
 
 from PIL import Image
 
+from app.wrapped_card.award_icons import AwardIcons
 from app.wrapped_card.brand_logo import BrandLogo
 from app.wrapped_card.brand_palette import BrandPalette, hex_color
 from app.wrapped_card.font_book import FontBook
@@ -121,3 +122,24 @@ def test_title_names_the_messaging_app() -> None:
     payload["messaging_app"] = "Telegram"
 
     assert WrappedCardRenderer.title(payload) == "Your Telegram Wrapped"
+
+
+def test_every_award_has_an_icon() -> None:
+    icons = AwardIcons()
+
+    for award in ("Yapper", "Writer", "Sticky", "Photographer", "Texter"):
+        drawing = icons.get(award)
+        assert drawing
+        assert all(0 <= x <= 100 and 0 <= y <= 100 for s in drawing for x, y in s.points)
+    assert icons.get("Unknown") is None
+
+
+def test_draws_award_icons_beside_the_highlights() -> None:
+    image = _render(_payload())
+    icon_column = image.crop((860, 560, 1000, 1700))
+
+    brand_like = [
+        pixel for pixel in icon_column.get_flattened_data() if pixel[0] > 180 and pixel[1] < 140
+    ]
+
+    assert len(brand_like) > 2000
