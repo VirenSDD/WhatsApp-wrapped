@@ -241,8 +241,9 @@ def render_summary(
 def main_page() -> None:
     ui.label("Chat Wrapped").classes("text-3xl font-semibold")
     ui.label(
-        "Upload a WhatsApp chat export (.txt from Android or iOS) or a Telegram export "
-        "(every messages*.html file from the ChatExport folder; photos and videos are not needed)."
+        "Upload a WhatsApp chat export (.txt from Android or iOS, or .md from WhatsApp Web) "
+        "or a Telegram export (every messages*.html file from the ChatExport folder). "
+        "Export without media: photos and videos are not needed."
     ).classes("text-gray-600 mb-4")
 
     summary_container = ui.column().classes("gap-4 w-full")
@@ -282,7 +283,7 @@ def main_page() -> None:
                 ui.notify(f"Unable to process files: {exc}", type="negative")
 
     ui.upload(multiple=True, on_multi_upload=handle_upload, label="Select chat export files").props(
-        "accept=.txt,.html"
+        "accept=.txt,.md,.html"
     )
 
     ui.separator()

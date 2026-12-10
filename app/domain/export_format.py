@@ -6,6 +6,7 @@ from enum import Enum
 class ExportFormat(Enum):
     ANDROID = "android"
     IOS = "ios"
+    WEB = "web"
     TELEGRAM = "telegram"
 
     @property

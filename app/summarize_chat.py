@@ -48,7 +48,10 @@ def main() -> None:
         nargs="*",
         type=Path,
         default=[Path("_chat.txt")],
-        help="WhatsApp .txt export, Telegram messages*.html files, or a Telegram ChatExport folder",
+        help=(
+            "WhatsApp .txt or WhatsApp Web .md export, Telegram messages*.html files, "
+            "or a Telegram ChatExport folder"
+        ),
     )
     parser.add_argument(
         "--top",
