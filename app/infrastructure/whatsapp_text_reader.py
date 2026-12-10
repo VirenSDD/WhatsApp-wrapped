@@ -13,29 +13,30 @@ from app.domain.conversation import Conversation
 from app.domain.conversation_builder import ConversationBuilder
 from app.domain.domain_error import DomainError
 from app.domain.participant import MessageKind
+from app.infrastructure.whatsapp_clock import TIME_PATTERN, WhatsAppClock
 
 DATE_PATTERN = r"(\d{1,2}/\d{1,2}/\d{2,4})"
-TIME_PATTERN = r"(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp]\.?\s?[Mm]\.?)?)"
 IOS_TIMESTAMP_RE = re.compile(rf"^\s*\[{DATE_PATTERN},\s+{TIME_PATTERN}\]\s+(.*)")
 ANDROID_TIMESTAMP_RE = re.compile(rf"^\s*{DATE_PATTERN},\s+{TIME_PATTERN}\s+-\s+(.*)")
-TWELVE_HOUR_SUFFIX_RE = re.compile(r"\s*([AaPp])\.?\s?[Mm]\.?$")
 
 MEDIA_PLACEHOLDER = "<media omitted>"
 PLACEHOLDER_KINDS = (
-    ("<image omitted>", MessageKind.PHOTO),
-    ("<gif omitted>", MessageKind.PHOTO),
-    ("<video omitted>", MessageKind.VIDEO),
-    ("<voice message omitted>", MessageKind.VOICE),
-    ("<sticker omitted>", MessageKind.STICKER),
-    ("<document omitted>", MessageKind.OTHER_MEDIA),
-    ("<contact card omitted>", MessageKind.OTHER_MEDIA),
+    ("image", MessageKind.PHOTO),
+    ("gif", MessageKind.PHOTO),
+    ("video", MessageKind.VIDEO),
+    ("voice message", MessageKind.VOICE),
+    ("sticker", MessageKind.STICKER),
+    ("document", MessageKind.OTHER_MEDIA),
+    ("contact card", MessageKind.OTHER_MEDIA),
 )
-VIDEO_NOTE_PLACEHOLDER = "<video note omitted>"
+VIDEO_NOTE_PLACEHOLDER = "video note omitted"
 VOICE_ONCE_PLACEHOLDER = "<view once voice message omitted>"
 FILE_ATTACHMENT_RE = re.compile(
     r"([A-Za-z0-9_-]+)\.([A-Za-z0-9]+)\s+\(file attached\)", re.IGNORECASE
 )
 ATTACHED_TAG_RE = re.compile(r"<attached:\s*[^>]+\.(\w+)>", re.IGNORECASE)
+GENERIC_CHAT_NAMES = frozenset({"chat"})
+ENCRYPTION_NOTICE = "messages and calls are end-to-end encrypted"
 SYSTEM_TEXT_MARKERS = (
     "messages and calls are end-to-end encrypted",
     "created this group",
@@ -69,15 +70,9 @@ def parse_timestamp(date_str: str, time_str: str, day_first: bool = True) -> dat
     day, month = (first, second) if day_first else (second, first)
     if year < 100:
         year += 2000
-    clock = time_str.strip()
-    suffix = TWELVE_HOUR_SUFFIX_RE.search(clock)
-    if suffix:
-        clock = clock[: suffix.start()]
-    hour, minute, *rest = (int(part) for part in clock.split(":"))
-    if suffix:
-        hour = hour % 12 + (12 if suffix.group(1).lower() == "p" else 0)
     try:
-        return datetime(year, month, day, hour, minute, rest[0] if rest else 0)
+        clock = WhatsAppClock.parse(time_str)
+        return datetime(year, month, day, clock.hour, clock.minute, clock.second)
     except ValueError as error:
         raise ValueError(f"Unrecognized date format: {date_str} {time_str}") from error
 
@@ -140,7 +135,21 @@ class WhatsAppTextReader(ChatExportReader):
         if not export_format:
             raise DomainError("Unable to determine export format from chat transcript")
 
-        return builder.build(chat_name=chat_name or path.stem, export_format=export_format)
+        name = chat_name or path.stem
+        if name.strip("_ ").lower() in GENERIC_CHAT_NAMES:
+            name = self._name_from_encryption_notice(lines) or name
+        return builder.build(chat_name=name, export_format=export_format)
+
+    def _name_from_encryption_notice(self, lines: list[str]) -> str | None:
+        for line in lines:
+            match, _ = self._match_timestamp(line, None)
+            if match is None or ":" not in match.group(3):
+                continue
+            sender, text = match.group(3).split(":", 1)
+            if ENCRYPTION_NOTICE in text.lower():
+                return sender.strip() or None
+            return None
+        return None
 
     def _start_message(
         self, rest: str, timestamp: datetime, export_format: str | None
@@ -190,7 +199,7 @@ class WhatsAppTextReader(ChatExportReader):
                 return True
             if second > 12:
                 return False
-            twelve_hour = twelve_hour or TWELVE_HOUR_SUFFIX_RE.search(match.group(2)) is not None
+            twelve_hour = twelve_hour or WhatsAppClock.is_twelve_hour(match.group(2))
         return not twelve_hour
 
     def _should_start_new(
@@ -216,15 +225,28 @@ class WhatsAppTextReader(ChatExportReader):
             return MessageKind.VIDEO if export_format == "ios" else MessageKind.VIDEO_NOTE
         if MEDIA_PLACEHOLDER in lowered:
             return MessageKind.PHOTO
-        for placeholder, kind in PLACEHOLDER_KINDS:
-            if placeholder in lowered:
-                return kind
+        placeholder_kind = self._placeholder_kind(lowered)
+        if placeholder_kind is not None:
+            return placeholder_kind
         attachment = self._detect_attachment(text)
         if attachment is not None:
             return attachment
         if "sticker omit" in lowered:
             return MessageKind.STICKER
         return MessageKind.TEXT
+
+    @staticmethod
+    def _placeholder_kind(lowered: str) -> MessageKind | None:
+        normalized = lowered.strip("\u200e\u200f ")
+        for name, kind in PLACEHOLDER_KINDS:
+            placeholder = f"{name} omitted"
+            if (
+                normalized == placeholder
+                or normalized.startswith(f"<{placeholder}>")
+                or normalized.endswith(f"\u200e{placeholder}")
+            ):
+                return kind
+        return None
 
     def _detect_attachment(self, text: str) -> MessageKind | None:
         match = ATTACHED_TAG_RE.search(text)
