@@ -18,7 +18,8 @@ from nicegui import events, ui
 from app.application.chat_export import ChatExport
 from app.application.services import ConversationSummarizer, SummaryStats
 from app.composition import build_chat_importer
-from app.wrapped_image import WrappedPayload, generate_wrapped_image
+from app.wrapped_card.wrapped_card_renderer import generate_wrapped_image
+from app.wrapped_card.wrapped_payload import WrappedPayload, WrappedStat
 
 logger = logging.getLogger(__name__)
 chat_importer = build_chat_importer()
@@ -116,30 +117,22 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
     ]
 
     category_configs: Sequence[tuple[str, dict[str, int], str, str]] = [
-        ("Yapper", stats["voice_by_person"], "🎙️", "voice notes"),
-        ("Writer", stats["longest_text_by_person"], "✍️", "characters"),
-        ("Sticky", stats["sticker_by_person"], "🧸", "stickers"),
-        ("Photographer", stats["photo_by_person"], "📸", "photos"),
-        ("Texter", stats["char_by_person"], "💬", "characters"),
+        ("Yapper", stats["voice_by_person"], "🎙️", "{value} voice notes"),
+        ("Writer", stats["longest_text_by_person"], "✍️", "Longest message: {value} characters"),
+        ("Sticky", stats["sticker_by_person"], "🧸", "{value} stickers"),
+        ("Photographer", stats["photo_by_person"], "📸", "{value} photos"),
+        ("Texter", stats["char_by_person"], "💬", "{value} characters typed"),
     ]
 
+    card_stats: list[WrappedStat] = []
     share_stats: list[HighlightEntry] = []
-    for label, counter, emoji, unit in category_configs:
+    for label, counter, emoji, detail_template in category_configs:
         person, value = _top_person(counter)
-        if person == "N/A" or value == 0:
-            share_value = "No data"
-        elif label == "Writer":
-            share_value = f"{person} · Longest message: {value} characters"
-        elif label == "Texter":
-            share_value = f"{person} · {value} characters typed"
-        elif label == "Yapper":
-            share_value = f"{person} · {value} voice notes"
-        elif label == "Sticky":
-            share_value = f"{person} · {value} stickers"
-        elif label == "Photographer":
-            share_value = f"{person} · {value} photos"
-        else:
-            share_value = f"{person} · {value} {unit}"
+        has_data = person != "N/A" and value > 0
+        holder = person if has_data else "No data"
+        detail = detail_template.format(value=f"{value:,}") if has_data else ""
+        card_stats.append({"label": label, "holder": holder, "detail": detail})
+        share_value = f"{holder} · {detail}" if detail else holder
         share_stats.append({"label": label, "emoji": emoji, "value": share_value})
 
     def initials(name: str) -> str:
@@ -159,7 +152,7 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         "chat_name": filename,
         "year": summary_year,
         "user_initials": initials(top_texter),
-        "stats": share_stats,
+        "stats": card_stats,
     }
 
     return {
