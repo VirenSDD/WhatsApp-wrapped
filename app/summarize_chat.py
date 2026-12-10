@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Summarize a WhatsApp-style chat export using the new domain architecture."""
-
 from __future__ import annotations
 
 import argparse
 from collections.abc import Hashable, Mapping
 from pathlib import Path
 
+from app.application.chat_export import ChatExport
 from app.application.services import ConversationSummarizer, SummaryStats
-from app.infrastructure.parser import ChatParser
+from app.composition import build_chat_importer
+
+EXPORT_FILE_PATTERNS = ("*.txt", "messages*.html")
 
 
 def print_counter[K: Hashable](
@@ -29,14 +30,25 @@ def print_counter[K: Hashable](
         print(f"  {key}: {value}")
 
 
+def expand_export_paths(paths: list[Path]) -> tuple[Path, ...]:
+    files: list[Path] = []
+    for path in paths:
+        if path.is_dir():
+            for pattern in EXPORT_FILE_PATTERNS:
+                files.extend(sorted(path.glob(pattern)))
+        else:
+            files.append(path)
+    return tuple(files)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Summarize chat activity.")
     parser.add_argument(
-        "-f",
-        "--file",
+        "paths",
+        nargs="*",
         type=Path,
-        default=Path("_chat.txt"),
-        help="Path to the chat export file (default: ./_chat.txt)",
+        default=[Path("_chat.txt")],
+        help="WhatsApp .txt export, Telegram messages*.html files, or a Telegram ChatExport folder",
     )
     parser.add_argument(
         "--top",
@@ -46,7 +58,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    conversation = ChatParser().parse(args.file)
+    files = expand_export_paths(args.paths)
+    conversation = build_chat_importer().import_chat(ChatExport(name=files[0].stem, files=files))
+    print(f"{conversation.export_format.messaging_app} chat: {conversation.chat_name}")
     stats: SummaryStats = ConversationSummarizer().summarize(conversation, top_n=args.top)
 
     print(f"Total messages: {stats['total_messages']}")

@@ -15,11 +15,13 @@ import uvicorn
 from fastapi import FastAPI
 from nicegui import events, ui
 
+from app.application.chat_export import ChatExport
 from app.application.services import ConversationSummarizer, SummaryStats
-from app.infrastructure.parser import ChatParser
+from app.composition import build_chat_importer
 from app.wrapped_image import WrappedPayload, generate_wrapped_image
 
 logger = logging.getLogger(__name__)
+chat_importer = build_chat_importer()
 
 fastapi_app = FastAPI()
 app = fastapi_app
@@ -141,7 +143,7 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         share_stats.append({"label": label, "emoji": emoji, "value": share_value})
 
     def initials(name: str) -> str:
-        parts = name.split()
+        parts = [word for word in name.split() if word[0].isalnum()]
         if not parts:
             return "NA"
         if len(parts) == 1:
@@ -153,6 +155,7 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         max(stats["messages_by_year"]) if stats["messages_by_year"] else datetime.now().year
     )
     share_payload: WrappedPayload = {
+        "messaging_app": stats["messaging_app"],
         "chat_name": filename,
         "year": summary_year,
         "user_initials": initials(top_texter),
@@ -253,9 +256,10 @@ def render_summary(
 
 @ui.page("/")
 def main_page() -> None:
-    ui.label("WhatsApp Chat Summary").classes("text-3xl font-semibold")
+    ui.label("Chat Wrapped").classes("text-3xl font-semibold")
     ui.label(
-        "Upload an exported chat text file from Android or iOS to view message, media, and character statistics."
+        "Upload a WhatsApp chat export (.txt from Android or iOS) or a Telegram export "
+        "(every messages*.html file from the ChatExport folder; photos and videos are not needed)."
     ).classes("text-gray-600 mb-4")
 
     summary_container = ui.column().classes("gap-4 w-full")
@@ -276,26 +280,27 @@ def main_page() -> None:
     download_btn = ui.button("Download summary card", on_click=download_card).props("outline")
     download_btn.visible = False
 
-    async def handle_upload(event: events.UploadEventArguments) -> None:
-        tmp_path: Path | None = None
-        try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as tmp_file:
-                tmp_path = Path(tmp_file.name)
-            await event.file.save(tmp_path)
+    async def handle_upload(event: events.MultiUploadEventArguments) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            try:
+                saved_files: list[Path] = []
+                for index, uploaded in enumerate(event.files):
+                    target = Path(tmp_dir) / Path(uploaded.name or f"chat-{index}.txt").name
+                    await uploaded.save(target)
+                    saved_files.append(target)
+                export = ChatExport(name=saved_files[0].stem, files=tuple(saved_files))
+                conversation = chat_importer.import_chat(export)
+                stats = ConversationSummarizer().summarize(conversation, top_n=20)
+                summary = build_summary_context(stats, conversation.chat_name)
+                render_summary(summary_container, summary, download_btn, summary_state)
+                ui.notify("Summary generated", type="positive")
+            except Exception as exc:
+                logger.exception("Failed to process uploaded chat")
+                ui.notify(f"Unable to process files: {exc}", type="negative")
 
-            conversation = ChatParser().parse(tmp_path, chat_name=event.file.name or "chat")
-            stats = ConversationSummarizer().summarize(conversation, top_n=20)
-            summary = build_summary_context(stats, event.file.name or "chat.txt")
-            render_summary(summary_container, summary, download_btn, summary_state)
-            ui.notify("Summary generated", type="positive")
-        except Exception as exc:  # pragma: no cover - UI feedback
-            logger.exception("Failed to process uploaded chat")
-            ui.notify(f"Unable to process file: {exc}", type="negative")
-        finally:
-            if tmp_path is not None:
-                tmp_path.unlink(missing_ok=True)
-
-    ui.upload(on_upload=handle_upload, label="Select chat file").props("accept=.txt max-files=1")
+    ui.upload(multiple=True, on_multi_upload=handle_upload, label="Select chat export files").props(
+        "accept=.txt,.html"
+    )
 
     ui.separator()
 

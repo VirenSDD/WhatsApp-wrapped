@@ -234,6 +234,7 @@ class SummaryStats(TypedDict):
     total_characters: int
     top_words: list[tuple[str, int]]
     export_format: str
+    messaging_app: str
 
 
 class ConversationSummarizer:
@@ -283,4 +284,5 @@ class ConversationSummarizer:
             "total_characters": sum(char_by_person.values()),
             "top_words": word_counter.most_common(top_n),
             "export_format": format_value,
+            "messaging_app": conversation.export_format.messaging_app,
         }

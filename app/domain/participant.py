@@ -12,6 +12,7 @@ class MessageKind(Enum):
     VIDEO_NOTE = "video_note"
     PHOTO = "photo"
     STICKER = "sticker"
+    OTHER_MEDIA = "other_media"
 
 
 @dataclass

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -20,10 +22,45 @@ class WrappedStat(TypedDict):
 
 
 class WrappedPayload(TypedDict):
+    messaging_app: str
     chat_name: str
     year: int
     user_initials: str
     stats: list[WrappedStat]
+
+
+class RenderableText:
+    UNRENDERABLE_CATEGORIES = frozenset({"So", "Cf", "Co", "Cs"})
+    INVISIBLE_MODIFIERS = (range(0xFE00, 0xFE10), range(0x1F3FB, 0x1F400))
+    REPEATED_SPACES = re.compile(r"\s{2,}")
+
+    @classmethod
+    def clean(cls, text: str) -> str:
+        kept = "".join(character for character in text if cls._is_renderable(character))
+        return cls.REPEATED_SPACES.sub(" ", kept).strip()
+
+    @classmethod
+    def clean_payload(cls, data: WrappedPayload) -> WrappedPayload:
+        return {
+            "messaging_app": cls.clean(data["messaging_app"]),
+            "chat_name": cls.clean(data["chat_name"]),
+            "year": data["year"],
+            "user_initials": cls.clean(data["user_initials"]),
+            "stats": [
+                {
+                    "label": cls.clean(stat["label"]),
+                    "value": cls.clean(stat["value"]),
+                    "emoji": stat["emoji"],
+                }
+                for stat in data["stats"]
+            ],
+        }
+
+    @classmethod
+    def _is_renderable(cls, character: str) -> bool:
+        if any(ord(character) in modifiers for modifiers in cls.INVISIBLE_MODIFIERS):
+            return False
+        return unicodedata.category(character) not in cls.UNRENDERABLE_CATEGORIES
 
 
 @dataclass(frozen=True)
@@ -127,8 +164,6 @@ class TextFitter:
 
 
 class WrappedImageRenderer:
-    TITLE = "Your WhatsApp Wrapped"
-
     def __init__(
         self, theme: WrappedTheme | None = None, layout: WrappedLayout | None = None
     ) -> None:
@@ -137,7 +172,8 @@ class WrappedImageRenderer:
         self._fonts = FontBook(self._theme, self._layout.scale)
         self._fitter = TextFitter()
 
-    def render(self, data: WrappedPayload) -> BytesIO:
+    def render(self, raw_data: WrappedPayload) -> BytesIO:
+        data = RenderableText.clean_payload(raw_data)
         layout = self._layout
         size = (self._px(layout.width), self._px(layout.height))
         canvas = self._gradient(size)
@@ -186,11 +222,15 @@ class WrappedImageRenderer:
             strip.putpixel((0, y), tuple(int(s + (e - s) * t) for s, e in zip(start, end)) + (255,))
         return strip.resize((width, height), Image.Resampling.NEAREST)
 
-    def _title_font(self) -> ImageFont.FreeTypeFont:
+    @staticmethod
+    def _title(data: WrappedPayload) -> str:
+        return f"Your {data['messaging_app']} Wrapped"
+
+    def _title_font(self, data: WrappedPayload) -> ImageFont.FreeTypeFont:
         layout = self._layout
         return self._fitter.fit_size(
             self._fonts,
-            self.TITLE,
+            self._title(data),
             self._content_width(),
             layout.title_size,
             layout.min_title_size,
@@ -206,7 +246,7 @@ class WrappedImageRenderer:
         return name + suffix, font
 
     def _header_height(self, data: WrappedPayload) -> int:
-        title_box = self._title_font().getbbox(self.TITLE, anchor="lt")
+        title_box = self._title_font(data).getbbox(self._title(data), anchor="lt")
         subtitle, font = self._subtitle(data)
         subtitle_box = font.getbbox(subtitle, anchor="lt")
         return int(
@@ -219,9 +259,10 @@ class WrappedImageRenderer:
     def _draw_header(self, draw: ImageDraw.ImageDraw, data: WrappedPayload) -> None:
         center_x = self._px(self._layout.width) // 2
         top = self._px(self._layout.top)
-        title_font = self._title_font()
-        draw.text((center_x, top), self.TITLE, font=title_font, fill=self._theme.text, anchor="mt")
-        title_bottom = top + title_font.getbbox(self.TITLE, anchor="lt")[3]
+        title = self._title(data)
+        title_font = self._title_font(data)
+        draw.text((center_x, top), title, font=title_font, fill=self._theme.text, anchor="mt")
+        title_bottom = top + title_font.getbbox(title, anchor="lt")[3]
         subtitle, font = self._subtitle(data)
         draw.text(
             (center_x, title_bottom + self._px(self._layout.subtitle_gap)),

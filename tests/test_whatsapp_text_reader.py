@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.domain.export_format import ExportFormat
-from app.infrastructure.parser import ChatParser
+from app.infrastructure.whatsapp_text_reader import WhatsAppTextReader
 
 
 def _write_chat(tmp_path: Path, filename: str, lines: list[str]) -> Path:
@@ -24,7 +24,7 @@ def test_parse_android_chat(tmp_path: Path) -> None:
         ],
     )
 
-    conversation = ChatParser().parse(path)
+    conversation = WhatsAppTextReader().parse(path)
 
     assert conversation.export_format == ExportFormat.ANDROID
     assert conversation.year_counts[2024] == 3
@@ -54,7 +54,7 @@ def test_parse_ios_chat(tmp_path: Path) -> None:
         ],
     )
 
-    conversation = ChatParser().parse(path)
+    conversation = WhatsAppTextReader().parse(path)
 
     assert conversation.export_format == ExportFormat.IOS
     assert conversation.year_counts[2024] == 3
