@@ -13,5 +13,4 @@ class WrappedPayload(TypedDict):
     messaging_app: str
     chat_name: str
     year: int
-    user_initials: str
     stats: list[WrappedStat]

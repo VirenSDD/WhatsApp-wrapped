@@ -20,12 +20,7 @@ class CardLayout:
     headline_min_size: int = 64
     headline_line_gap: int = 6
     headline_max_lines: int = 2
-    monogram_size: int = 196
-    monogram_radius: int = 20
-    monogram_gap: int = 40
-    initials_size: int = 92
     highlights_gap: int = 64
-    highlight_max_height: int = 232
     number_column: int = 92
     number_size: int = 26
     award_size: int = 60

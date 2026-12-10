@@ -112,20 +112,10 @@ class WrappedCardRenderer:
         eyebrow_text = self._tracked(layout.eyebrow_size, eyebrow)
         eyebrow_text.draw(draw, (self._left, eyebrow_top), eyebrow, self._palette.brand)
 
-        monogram_size = self._px(layout.monogram_size)
-        monogram_box = (
-            self._right - monogram_size,
-            eyebrow_top,
-            self._right,
-            eyebrow_top + monogram_size,
-        )
-        self._draw_monogram(draw, monogram_box, data["user_initials"])
-
         eyebrow_font = self._fonts.get(FontFace.label(), layout.eyebrow_size, eyebrow)
         headline_top = eyebrow_top + self._line_height(eyebrow_font) + self._px(layout.headline_gap)
-        headline_width = monogram_box[0] - self._px(layout.monogram_gap) - self._left
-        headline_bottom = self._draw_headline(draw, data["chat_name"], headline_top, headline_width)
-        return max(headline_bottom, monogram_box[3])
+        headline_width = self._right - self._left
+        return self._draw_headline(draw, data["chat_name"], headline_top, headline_width)
 
     def _draw_headline(self, draw: ImageDraw.ImageDraw, text: str, top: int, max_width: int) -> int:
         layout = self._layout
@@ -147,19 +137,6 @@ class WrappedCardRenderer:
             if fits or size <= layout.headline_min_size:
                 return font, lines
             size -= 4
-
-    def _draw_monogram(self, draw: ImageDraw.ImageDraw, box: Box, initials: str) -> None:
-        layout = self._layout
-        draw.rounded_rectangle(
-            box, radius=self._px(layout.monogram_radius), fill=self._palette.surface_accent
-        )
-        letters = initials.upper() or "?"
-        max_width = int((box[2] - box[0]) * 0.72)
-        font = self._fitter.fit_size(
-            FontFace.display(), letters, max_width, layout.initials_size, 40
-        )
-        center = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
-        draw.text(center, letters, font=font, fill=self._palette.brand, anchor="mm")
 
     def _draw_footer(self, canvas: Image.Image, draw: ImageDraw.ImageDraw) -> int:
         layout = self._layout
@@ -188,7 +165,7 @@ class WrappedCardRenderer:
     ) -> None:
         if not stats:
             return
-        row_height = min(self._px(self._layout.highlight_max_height), (bottom - top) // len(stats))
+        row_height = (bottom - top) // len(stats)
         for index, stat in enumerate(stats):
             row_top = top + index * row_height
             self._rule(draw, row_top)
