@@ -4,17 +4,14 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Hashable, Mapping
 from pathlib import Path
-from typing import Hashable, Mapping, TypeVar
 
 from app.application.services import ConversationSummarizer, SummaryStats
 from app.infrastructure.parser import ChatParser
 
 
-K = TypeVar("K", bound=Hashable)
-
-
-def print_counter(
+def print_counter[K: Hashable](
     title: str,
     counter: Mapping[K, int],
     sort_by_value: bool = True,

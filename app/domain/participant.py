@@ -38,7 +38,7 @@ class Participant:
         video_notes: int = 0,
         photos: int = 0,
         stickers: int = 0,
-    ) -> "Participant":
+    ) -> Participant:
         return Participant(
             name=name,
             message_count=message_count,

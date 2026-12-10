@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import logging
 import sys
 import tempfile
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, TypedDict
+from typing import TypedDict
 
 if __package__ in (None, ""):
     sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -15,6 +17,8 @@ from nicegui import events, ui
 from app.application.services import ConversationSummarizer, SummaryStats
 from app.infrastructure.parser import ChatParser
 from app.wrapped_image import WrappedPayload, generate_wrapped_image
+
+logger = logging.getLogger(__name__)
 
 fastapi_app = FastAPI()
 app = fastapi_app
@@ -45,12 +49,12 @@ class ParticipantRow(TypedDict):
 
 class SummaryContext(TypedDict):
     filename: str
-    totals: List[Tuple[str, int]]
-    year_rows: List[YearRow]
-    people_rows: List[ParticipantRow]
+    totals: list[tuple[str, int]]
+    year_rows: list[YearRow]
+    people_rows: list[ParticipantRow]
     show_video_notes: bool
-    top_words: List["WordRow"]
-    highlights: List[HighlightEntry]
+    top_words: list[WordRow]
+    highlights: list[HighlightEntry]
     share_payload: WrappedPayload
 
 
@@ -59,10 +63,10 @@ class WordRow(TypedDict):
     count: int
 
 
-def _top_person(counter: Dict[str, int]) -> Tuple[str, int]:
+def _top_person(counter: dict[str, int]) -> tuple[str, int]:
     if not counter:
         return ("N/A", 0)
-    return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+    return min(counter.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
 def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
@@ -82,12 +86,12 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         ]
     )
 
-    year_rows: List[YearRow] = [
+    year_rows: list[YearRow] = [
         {"year": year, "messages": count}
         for year, count in sorted(stats["messages_by_year"].items())
     ]
 
-    people_rows: List[ParticipantRow] = []
+    people_rows: list[ParticipantRow] = []
     for person, message_count in stats["messages_by_person"].items():
         people_rows.append(
             {
@@ -104,11 +108,11 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         )
     people_rows.sort(key=lambda row: (-row["messages"], row["name"]))
 
-    top_words: List[WordRow] = [
+    top_words: list[WordRow] = [
         {"word": word, "count": count} for word, count in stats["top_words"]
     ]
 
-    category_configs: Sequence[Tuple[str, Dict[str, int], str, str]] = [
+    category_configs: Sequence[tuple[str, dict[str, int], str, str]] = [
         ("Yapper", stats["voice_by_person"], "🎙️", "voice notes"),
         ("Writer", stats["longest_text_by_person"], "✍️", "characters"),
         ("Sticky", stats["sticker_by_person"], "🧸", "stickers"),
@@ -116,7 +120,7 @@ def build_summary_context(stats: SummaryStats, filename: str) -> SummaryContext:
         ("Texter", stats["char_by_person"], "💬", "characters"),
     ]
 
-    share_stats: List[HighlightEntry] = []
+    share_stats: list[HighlightEntry] = []
     for label, counter, emoji, unit in category_configs:
         person, value = _top_person(counter)
         if person == "N/A" or value == 0:
@@ -170,7 +174,7 @@ def render_summary(
     container: ui.column,
     summary: SummaryContext,
     download_btn: ui.button,
-    summary_state: dict[str, Optional[WrappedPayload]],
+    summary_state: dict[str, WrappedPayload | None],
 ) -> None:
     container.clear()
     summary_state["share"] = summary["share_payload"]
@@ -254,7 +258,7 @@ def main_page() -> None:
     ).classes("text-gray-600 mb-4")
 
     summary_container = ui.column().classes("gap-4 w-full")
-    summary_state: dict[str, Optional[WrappedPayload]] = {"share": None}
+    summary_state: dict[str, WrappedPayload | None] = {"share": None}
 
     async def download_card() -> None:
         if not summary_state["share"]:
@@ -263,6 +267,7 @@ def main_page() -> None:
         try:
             buffer = generate_wrapped_image(summary_state["share"])
         except Exception as exc:
+            logger.exception("Failed to generate summary card")
             ui.notify(str(exc), type="warning", close_button="OK")
             return
         ui.download(buffer.getvalue(), filename="chat-summary-vertical.png")
@@ -271,10 +276,10 @@ def main_page() -> None:
     download_btn.visible = False
 
     async def handle_upload(event: events.UploadEventArguments) -> None:
+        tmp_path: Path | None = None
         try:
-            tmp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".txt")
-            tmp_path = Path(tmp_file.name)
-            tmp_file.close()
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as tmp_file:
+                tmp_path = Path(tmp_file.name)
             await event.file.save(tmp_path)
 
             conversation = ChatParser().parse(tmp_path, chat_name=event.file.name or "chat")
@@ -283,9 +288,10 @@ def main_page() -> None:
             render_summary(summary_container, summary, download_btn, summary_state)
             ui.notify("Summary generated", type="positive")
         except Exception as exc:  # pragma: no cover - UI feedback
+            logger.exception("Failed to process uploaded chat")
             ui.notify(f"Unable to process file: {exc}", type="negative")
         finally:
-            if "tmp_path" in locals() and tmp_path.exists():
+            if tmp_path is not None:
                 tmp_path.unlink(missing_ok=True)
 
     ui.upload(on_upload=handle_upload, label="Select chat file").props("accept=.txt max-files=1")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from typing import Dict, List, TypedDict
+from typing import TypedDict
 
 from app.domain.conversation import Conversation
 
@@ -206,34 +206,33 @@ STOPWORDS = {
     "does",
     "am",
     "an",
-    "a",
 }
 
 
-def tokenize(text: str) -> List[str]:
+def tokenize(text: str) -> list[str]:
     cleaned = re.findall(r"[A-Za-z\u00C0-\u017F]+", text.lower())
     return [word for word in cleaned if word not in STOPWORDS and len(word) > 2]
 
 
 class SummaryStats(TypedDict):
     total_messages: int
-    messages_by_year: Dict[int, int]
-    messages_by_person: Dict[str, int]
+    messages_by_year: dict[int, int]
+    messages_by_person: dict[str, int]
     voice_total: int
-    voice_by_person: Dict[str, int]
+    voice_by_person: dict[str, int]
     video_total: int
-    video_by_person: Dict[str, int]
+    video_by_person: dict[str, int]
     video_note_total: int
-    video_note_by_person: Dict[str, int]
+    video_note_by_person: dict[str, int]
     photo_total: int
-    photo_by_person: Dict[str, int]
+    photo_by_person: dict[str, int]
     sticker_total: int
-    sticker_by_person: Dict[str, int]
-    char_by_person: Dict[str, int]
-    longest_text_by_person: Dict[str, int]
-    longest_text_content: Dict[str, str]
+    sticker_by_person: dict[str, int]
+    char_by_person: dict[str, int]
+    longest_text_by_person: dict[str, int]
+    longest_text_content: dict[str, str]
     total_characters: int
-    top_words: List[tuple[str, int]]
+    top_words: list[tuple[str, int]]
     export_format: str
 
 
@@ -243,7 +242,7 @@ class ConversationSummarizer:
         participants = conversation.participants
         format_value = conversation.export_format.value
 
-        def collect(attr: str) -> Dict[str, int]:
+        def collect(attr: str) -> dict[str, int]:
             return {name: getattr(stats, attr) for name, stats in participants.items()}
 
         messages_by_person = {name: stats.message_count for name, stats in participants.items()}

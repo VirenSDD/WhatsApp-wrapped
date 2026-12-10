@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import datetime
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional, Tuple
-
 from re import Match
 
 from app.domain.conversation import Conversation
@@ -23,8 +21,10 @@ ANDROID_TIMESTAMP_RE = re.compile(
 MEDIA_PLACEHOLDER = "<media omitted>"
 VIDEO_NOTE_PLACEHOLDER = "<video note omitted>"
 VOICE_ONCE_PLACEHOLDER = "<view once voice message omitted>"
-FILE_ATTACHMENT_RE = re.compile(r"([A-Za-z0-9_-]+)\.([A-Za-z0-9]+)\s+\(file attached\)", re.I)
-ATTACHED_TAG_RE = re.compile(r"<attached:\s*[^>]+\.(\w+)>", re.I)
+FILE_ATTACHMENT_RE = re.compile(
+    r"([A-Za-z0-9_-]+)\.([A-Za-z0-9]+)\s+\(file attached\)", re.IGNORECASE
+)
+ATTACHED_TAG_RE = re.compile(r"<attached:\s*[^>]+\.(\w+)>", re.IGNORECASE)
 SYSTEM_TEXT_MARKERS = (
     "messages and calls are end-to-end encrypted",
     "created this group",
@@ -67,13 +67,13 @@ class ParticipantTotals:
 
 
 class ChatParser:
-    def parse(self, path: Path, chat_name: Optional[str] = None) -> Conversation:
-        participant_totals: Dict[str, ParticipantTotals] = {}
+    def parse(self, path: Path, chat_name: str | None = None) -> Conversation:
+        participant_totals: dict[str, ParticipantTotals] = {}
         text_messages: list[str] = []
         year_counts: Counter[int] = Counter()
-        current: Optional[dict] = None
-        export_format: Optional[str] = None
-        last_timestamp: Optional[datetime] = None
+        current: dict | None = None
+        export_format: str | None = None
+        last_timestamp: datetime | None = None
 
         with path.open("r", encoding="utf-8") as handle:
             for raw_line in handle:
@@ -154,10 +154,10 @@ class ChatParser:
         )
 
     def _match_timestamp(
-        self, line: str, export_format: Optional[str]
-    ) -> Tuple[Optional[Match[str]], Optional[str]]:
-        match: Optional[Match[str]] = None
-        matched_format: Optional[str] = None
+        self, line: str, export_format: str | None
+    ) -> tuple[Match[str] | None, str | None]:
+        match: Match[str] | None = None
+        matched_format: str | None = None
         if export_format in (None, "ios"):
             match = IOS_TIMESTAMP_RE.match(line)
             if match:
@@ -171,26 +171,24 @@ class ChatParser:
     def _should_start_new(
         self,
         match: Match[str],
-        matched_format: Optional[str],
-        export_format: Optional[str],
-        last_timestamp: Optional[datetime],
+        matched_format: str | None,
+        export_format: str | None,
+        last_timestamp: datetime | None,
     ) -> bool:
         if matched_format is None:
             return False
         timestamp = parse_timestamp(*match.groups()[:2])
         if last_timestamp and timestamp < last_timestamp:
             return False
-        if export_format and matched_format != export_format and matched_format == "ios":
-            return False
-        return True
+        return not (export_format and matched_format != export_format and matched_format == "ios")
 
     def _finalize_message(
         self,
         message_data: dict,
-        participant_totals: Dict[str, ParticipantTotals],
+        participant_totals: dict[str, ParticipantTotals],
         year_counts: Counter[int],
         text_messages: list[str],
-        export_format: Optional[str],
+        export_format: str | None,
     ) -> None:
         sender = message_data["sender"]
         text = message_data["text"]
@@ -207,7 +205,7 @@ class ChatParser:
         else:
             self._record_kind(stats, kind)
 
-    def _classify_message(self, text: str, export_format: Optional[str]) -> MessageKind:
+    def _classify_message(self, text: str, export_format: str | None) -> MessageKind:
         lowered = text.lower()
         if "audio omit" in lowered or "nota de voz" in lowered:
             return MessageKind.VOICE
@@ -232,7 +230,7 @@ class ChatParser:
             return MessageKind.STICKER
         return MessageKind.TEXT
 
-    def _detect_attachment(self, text: str) -> Optional[str]:
+    def _detect_attachment(self, text: str) -> str | None:
         match = ATTACHED_TAG_RE.search(text)
         if match:
             ext = match.group(1).lower()
@@ -244,7 +242,7 @@ class ChatParser:
         return None
 
     @staticmethod
-    def _ext_to_type(ext: str) -> Optional[str]:
+    def _ext_to_type(ext: str) -> str | None:
         if ext == "opus":
             return "voice"
         if ext in {"mp4", "mov", "m4v"}:
