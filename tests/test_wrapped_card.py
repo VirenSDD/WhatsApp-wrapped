@@ -21,7 +21,7 @@ def _payload(
     return {
         "messaging_app": "WhatsApp",
         "chat_name": chat_name,
-        "year": 2024,
+        "period": "2023–2024",
         "stats": [
             {"label": label, "holder": holder, "detail": detail}
             for label in ("Yapper", "Writer", "Sticky", "Photographer", "Texter")

@@ -21,7 +21,7 @@ class RenderableText:
         return {
             "messaging_app": cls.clean(data["messaging_app"]),
             "chat_name": cls.clean(data["chat_name"]),
-            "year": data["year"],
+            "period": cls.clean(data["period"]),
             "stats": [
                 {
                     "label": cls.clean(stat["label"]),

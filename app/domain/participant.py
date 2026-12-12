@@ -19,6 +19,7 @@ class MessageKind(Enum):
 class Participant:
     name: str
     message_count: int
+    text_messages: int
     characters: int
     longest_text: str
     voice_notes: int
@@ -32,6 +33,7 @@ class Participant:
         name: str,
         *,
         message_count: int = 0,
+        text_messages: int = 0,
         characters: int = 0,
         longest_text: str = "",
         voice_notes: int = 0,
@@ -43,6 +45,7 @@ class Participant:
         return Participant(
             name=name,
             message_count=message_count,
+            text_messages=text_messages,
             characters=characters,
             longest_text=longest_text,
             voice_notes=voice_notes,

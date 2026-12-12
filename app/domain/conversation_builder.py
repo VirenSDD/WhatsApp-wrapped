@@ -12,6 +12,7 @@ from app.domain.participant import MessageKind, Participant
 @dataclass
 class ParticipantTally:
     message_count: int = 0
+    text_messages: int = 0
     characters: int = 0
     longest_text: str = ""
     media: Counter[MessageKind] = field(default_factory=Counter)
@@ -27,6 +28,7 @@ class ParticipantTally:
         return Participant.create(
             name,
             message_count=self.message_count,
+            text_messages=self.text_messages,
             characters=self.characters,
             longest_text=self.longest_text,
             voice_notes=self.media[MessageKind.VOICE],
@@ -37,6 +39,7 @@ class ParticipantTally:
         )
 
     def _record_text(self, text: str) -> None:
+        self.text_messages += 1
         self.characters += len(text)
         if len(text) > len(self.longest_text):
             self.longest_text = text

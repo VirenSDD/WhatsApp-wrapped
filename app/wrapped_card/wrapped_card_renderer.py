@@ -95,10 +95,10 @@ class WrappedCardRenderer:
         top = self._px(layout.header_top)
         brand = self._tracked(layout.header_label_size, self.BRAND_LABEL)
         brand.draw(draw, (self._left, top), self.BRAND_LABEL, self._palette.muted_text)
-        year = str(data["year"])
-        year_text = self._tracked(layout.header_label_size, year)
-        year_text.draw(
-            draw, (self._right - year_text.width(year), top), year, self._palette.muted_text
+        period = data["period"]
+        period_text = self._tracked(layout.header_label_size, period)
+        period_text.draw(
+            draw, (self._right - period_text.width(period), top), period, self._palette.muted_text
         )
         label_font = self._fonts.get(FontFace.label(), layout.header_label_size)
         rule_y = top + self._line_height(label_font) + self._px(layout.header_rule_gap)
