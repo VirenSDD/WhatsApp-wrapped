@@ -1,0 +1,90 @@
+@font-face {
+  font-family: "Fraunces";
+  src: url("../fonts/Fraunces-Variable-Latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/Inter-Variable-Latin.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../fonts/JetBrainsMono-Variable-Latin.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+:root {
+  --burdeos-900: #720122;
+  --burdeos-700: #B0023A;
+  --burdeos-500: #E22251;
+  --burdeos-400: #FF6177;
+  --burdeos-200: #FFBABE;
+  --burdeos-50: #FEEFF0;
+  --burdeos-950: #3A1A1D;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --fraunces-soft: "SOFT" 100, "WONK" 0;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.6875rem;
+  --text-2xl: 2.125rem;
+  --text-3xl: 2.625rem;
+  --text-4xl: 3.3125rem;
+  --text-5xl: 4.125rem;
+
+  --radius: 0.5rem;
+
+  --bg: #FBF8F8;
+  --surface: #FFFFFF;
+  --surface-accent: var(--burdeos-50);
+  --text: #141012;
+  --text-muted: #4A4145;
+  --border: #E6DEE0;
+  --brand: var(--burdeos-900);
+  --accent: var(--burdeos-700);
+  --on-accent: #FFFFFF;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F0D0E;
+    --surface: #1A1618;
+    --surface-accent: var(--burdeos-950);
+    --text: #F3EEEE;
+    --text-muted: #B8ADB1;
+    --border: #2E2629;
+    --brand: var(--burdeos-400);
+    --accent: var(--burdeos-400);
+    --on-accent: #0F0D0E;
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: var(--text);
+    --brand: var(--burdeos-900);
+    --accent: var(--burdeos-900);
+    --border: #141012;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --brand: var(--burdeos-200);
+    --accent: var(--burdeos-200);
+    --border: #F3EEEE;
+  }
+}

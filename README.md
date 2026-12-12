@@ -4,9 +4,9 @@ Generate high-level stats and shareable "wrapped" cards from exported WhatsApp a
 
 ## Features
 
-- Upload a WhatsApp Android/iOS text export or a Telegram HTML export and see totals, per-year, and per-participant stats.
+- Upload a WhatsApp or Telegram export and browse the report in four tabs: summary and highlights, messages per year, a card per person (with their longest message) and the most frequent words.
 - Download a vertical 1080×1920 “wrapped” card highlighting the most talkative participants, styled after the VIREN brand guide (Burdeos palette; Fraunces, Inter and JetBrains Mono).
-- FastAPI + NiceGUI front-end with responsive tables and cards.
+- FastAPI + NiceGUI front-end styled with the VIREN brand tokens, light and dark themes, from 375 px up.
 
 ## Supported exports
 
@@ -47,7 +47,8 @@ uv run python -m app.summarize_chat path/to/ChatExport_folder
 - `app/infrastructure/whatsapp_text_reader.py` – WhatsApp text export reader.
 - `app/infrastructure/telegram_html_reader.py` – Telegram HTML export reader.
 - `app/composition.py` – Wires the available readers together.
-- `app/main.py` – NiceGUI UI entrypoint.
+- `app/main.py` – NiceGUI entrypoint.
+- `app/ui/` – The page: `report/` turns summary stats into a view model, `sections/` renders each tab, `components/` holds presentational pieces, and `app/assets/styles/` the CSS.
 - `app/wrapped_card/` – Shareable card renderer: palette, fonts with a Noto Sans fallback for non-Latin scripts, the logo drawn from its SVG, and the layout.
 
 Supporting another messaging app means adding one `ChatExportReader` in `app/infrastructure/` and registering it in `app/composition.py`.

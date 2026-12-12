@@ -218,6 +218,8 @@ class SummaryStats(TypedDict):
     total_messages: int
     messages_by_year: dict[int, int]
     messages_by_person: dict[str, int]
+    text_messages_by_person: dict[str, int]
+    total_text_messages: int
     voice_total: int
     voice_by_person: dict[str, int]
     video_total: int
@@ -248,6 +250,7 @@ class ConversationSummarizer:
 
         messages_by_person = {name: stats.message_count for name, stats in participants.items()}
         char_by_person = collect("characters")
+        text_messages_by_person = collect("text_messages")
         longest_text_by_person = {
             name: len(stats.longest_text) for name, stats in participants.items()
         }
@@ -268,6 +271,8 @@ class ConversationSummarizer:
             "total_messages": total_messages,
             "messages_by_year": dict(totals_by_year),
             "messages_by_person": messages_by_person,
+            "text_messages_by_person": text_messages_by_person,
+            "total_text_messages": sum(text_messages_by_person.values()),
             "voice_total": sum(voice_by_person.values()),
             "voice_by_person": voice_by_person,
             "video_total": sum(video_by_person.values()),
